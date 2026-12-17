@@ -670,6 +670,22 @@ class TestParamikoMachine(BaseRemoteMachineTest):
             ret = list(rem["bash"]["-c", 'echo -e "\xc2\xbd"'].popen())
             assert ret == [[f"{unicode_half}\n", None]]
 
+    def test_download_directory_tree(self, mocker):
+        with self._connect() as rem, rem.tempdir() as src, local.tempdir() as tmp:
+            (src / "nested").mkdir()
+            (src / "empty").mkdir()
+            (src / "nested" / "result.bin").write(b"\x00result\xff")
+            # The SSH tests use localhost, where creating the local path over SFTP
+            # would otherwise produce the same tree.
+            remote_mkdir = mocker.spy(rem.sftp, "mkdir")
+            dst = tmp / "download"
+
+            rem.download(src, dst)
+
+            remote_mkdir.assert_not_called()
+            assert (dst / "empty").is_dir()
+            assert (dst / "nested" / "result.bin").read(mode="rb") == b"\x00result\xff"
+
     def test_path_open_remote_write_local_read(self):
         with self._connect() as rem:
             with rem.tempdir() as remote_tmpdir, local.tempdir() as tmpdir:
