@@ -1111,8 +1111,11 @@ complete -F _{prog_name}_completion {prog_name}
             swfuncs[swinfo.func] = SwitchParseInfo(swname, p, index)
         return swfuncs
 
+    # Subclasses define their own positional arguments and may return None.
+    # Use a gradual signature for type checkers, but keep no_type_check so
+    # the default implementation does not use Any as an argument validator.
     @typing.no_type_check
-    def main(self, *args: str) -> int:
+    def main(self, *args: Any, **kwargs: Any) -> Any:
         """Implement me (no need to call super)"""
         if self._subcommands:
             if args:
