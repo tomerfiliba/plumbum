@@ -31,7 +31,7 @@ from plumbum.commands.processes import (
 )
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Container, Generator, Sequence
+    from collections.abc import Callable, Container, Generator, Sequence
     from typing import Any
 
     from plumbum._compat.typing import Self
@@ -92,6 +92,34 @@ def shquote(text: Any) -> str:
 
 def shquote_list(seq: Sequence[Any]) -> list[str]:
     return [shquote(item) for item in seq]
+
+
+def _pipeline_stages(proc: PopenWithAddons[Any]) -> list[PopenWithAddons[Any]]:
+    """Return all pipeline stages ordered upstream-to-downstream."""
+    stages: list[PopenWithAddons[Any]] = []
+    seen: set[int] = set()
+    cur: PopenWithAddons[Any] | None = proc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        stages.append(cur)
+        if hasattr(cur, "__dict__") and "srcproc" in cur.__dict__:
+            cur = cur.__dict__["srcproc"]
+        elif any("srcproc" in cls.__dict__ for cls in type(cur).__mro__):
+            cur = getattr(cur, "srcproc", None)
+        else:
+            cur = None
+    stages.reverse()
+    return stages
+
+
+def _close_pipeline_streams(proc: PopenWithAddons[Any]) -> None:
+    """Close each unique standard stream across all stages of *proc*."""
+    seen: set[int] = set()
+    for stage in _pipeline_stages(proc):
+        for stream in (stage.stdin, stage.stdout, stage.stderr):
+            if stream is not None and id(stream) not in seen:
+                seen.add(id(stream))
+                _close_streams(stream)
 
 
 # ===================================================================================================
@@ -267,7 +295,7 @@ class BaseCommand:
 
         def cleanup() -> None:
             del p.run  # type: ignore[attr-defined]
-            _close_streams(p.stdin, p.stdout, p.stderr)
+            _close_pipeline_streams(p)
 
         def runner() -> tuple[int | None, str | bytes, str | bytes] | None:
             if was_run[0]:
@@ -485,14 +513,34 @@ class Pipeline(BaseCommand):
 
         srcproc = self.srccmd.popen(args, **src_kwargs)
         kwargs["stdin"] = srcproc.stdout
-        dstproc = self.dstcmd.popen(**kwargs)
+        try:
+            dstproc = self.dstcmd.popen(**kwargs)
+        except BaseException:
+            try:
+                _terminate_and_reap(srcproc)
+            finally:
+                _close_pipeline_streams(srcproc)
+            raise
         # allow p1 to receive a SIGPIPE if p2 exits
         srcproc.stdout.close()  # type: ignore[union-attr]
         if srcproc.stdin and src_kwargs.get("stdin") != PIPE:
             srcproc.stdin.close()
         dstproc.srcproc = srcproc  # type: ignore[attr-defined]
 
-        # monkey-patch .wait() to wait on srcproc as well (it's expected to die when dstproc dies)
+        # monkey-patch .poll() and .wait() to track srcproc as well
+        dstproc_poll = dstproc.poll
+
+        @functools.wraps(Popen.poll)
+        def poll2() -> int | None:
+            rc_dst = dstproc_poll()
+            rc_src = srcproc.poll()
+            if rc_dst is None or rc_src is None:
+                return None
+            dstproc.returncode = rc_dst or rc_src
+            return dstproc.returncode
+
+        dstproc._proc.poll = poll2  # type: ignore[attr-defined]
+
         dstproc_wait = dstproc.wait
 
         @functools.wraps(Popen.wait)
@@ -507,6 +555,48 @@ class Pipeline(BaseCommand):
             return dstproc.returncode
 
         dstproc._proc.wait = wait2  # type: ignore[attr-defined]
+
+        dstproc_terminate = dstproc.terminate
+        dstproc_kill = dstproc.kill
+        dstproc_send_signal = dstproc.send_signal
+        signaling = False
+
+        def _propagate(
+            dst_fn: Callable[..., None],
+            src_fn: Callable[..., None],
+            *args: Any,
+        ) -> None:
+            nonlocal signaling
+            # Popen.terminate/kill call self.send_signal on POSIX, and
+            # Popen.send_signal(SIGTERM) calls self.terminate on Windows.
+            # Guard against re-entering propagation so srcproc is signaled once.
+            if signaling:
+                dst_fn(*args)
+                return
+            signaling = True
+            try:
+                with contextlib.suppress(ProcessLookupError):
+                    dst_fn(*args)
+            finally:
+                signaling = False
+            with contextlib.suppress(ProcessLookupError):
+                src_fn(*args)
+
+        @functools.wraps(dstproc_terminate)
+        def terminate() -> None:
+            _propagate(dstproc_terminate, srcproc.terminate)
+
+        @functools.wraps(dstproc_kill)
+        def kill() -> None:
+            _propagate(dstproc_kill, srcproc.kill)
+
+        @functools.wraps(dstproc_send_signal)
+        def send_signal(sig: int) -> None:
+            _propagate(dstproc_send_signal, srcproc.send_signal, sig)
+
+        dstproc._proc.terminate = terminate  # type: ignore[attr-defined]
+        dstproc._proc.kill = kill  # type: ignore[attr-defined]
+        dstproc._proc.send_signal = send_signal  # type: ignore[attr-defined]
 
         dstproc_verify = dstproc.verify
 
