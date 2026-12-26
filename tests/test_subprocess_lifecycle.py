@@ -110,6 +110,12 @@ class TestBgrunCleanupOnException:
         assert time.monotonic() - start < 10
         assert p.poll() is not None
 
+    def test_normal_exit_without_explicit_run(self):
+        with local.python["-c", "pass"].bgrun() as p:
+            assert callable(p.run)
+        assert p.returncode == 0
+        assert not hasattr(p, "run")
+
     @skip_on_windows
     def test_normal_run_reaps_exactly_once(self):
         with local["echo"]["hi"].bgrun() as p:
