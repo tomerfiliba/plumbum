@@ -441,7 +441,7 @@ class ParamikoMachine(BaseRemoteMachine):
         """
         if ipv6 and dhost == "localhost":
             dhost = "::1"
-        srcaddr = ("::1", 0, 0, 0) if ipv6 else ("127.0.0.1", 0)
+        srcaddr = ("::1" if ipv6 else "127.0.0.1", 0)
         trans = self._client.get_transport()
         assert trans is not None
         trans.set_keepalive(self._keep_alive)

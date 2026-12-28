@@ -199,9 +199,8 @@ class TypedEnv(MutableMapping[str, str]):
 
     def _raw_get(self, *key_names: str) -> str:
         for key in key_names:
-            value = self._env.get(key, NO_DEFAULT)
-            if not isinstance(value, _NoDefault):
-                return value
+            if key in self._env:
+                return self._env[key]
         raise EnvironmentVariableError(key_names[0])
 
     def __contains__(self, key: object) -> bool:
