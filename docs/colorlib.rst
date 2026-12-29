@@ -231,7 +231,9 @@ from ``Style`` in this way.
 The factories, ``ColorFactory`` and ``StyleFactory``, are factory classes that are meant to provide simple access to 1 style Style classes. To use,
 you need to initialize an object of ``StyleFactory`` with your intended Style. For example, ``colors`` is created by::
 
-    colors = StyleFactory(ANSIStyle)
+    colors = ANSIStyleFactory()
+
+``ANSIStyleFactory`` is a ``StyleFactory`` for ``ANSIStyle`` that adds ``ensure_colors_reset()``.
 
 Subclassing Style
 ^^^^^^^^^^^^^^^^^

@@ -10,6 +10,9 @@ import sys
 
 from plumbum.colorlib import ansicolors, main
 
+# Type checkers read this module, not the object placed in sys.modules.
+ensure_colors_reset = ansicolors.ensure_colors_reset
+
 # Keep module-like metadata on the proxy object for tools that introspect it.
 ansicolors.__name__ = __name__  # type: ignore[attr-defined]
 ansicolors.__all__ = [name for name in dir(ansicolors) if not name.startswith("_")]  # type: ignore[attr-defined]
