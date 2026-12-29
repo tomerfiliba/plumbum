@@ -93,6 +93,14 @@ jobs:
       env:
         PYTHON_VERSION: ${{ matrix.python-version }}
 
+    - name: Allow SSH password logins
+      if: runner.os == 'Linux'
+      # AWS-hosted runners disable these; sshd uses the first value it reads
+      run: |
+        echo 'PasswordAuthentication yes' | sudo tee /etc/ssh/sshd_config.d/00-password.conf
+        sudo systemctl restart ssh
+        sudo sshd -T | grep -x 'passwordauthentication yes'
+
     - name: Setup SSH tests
       if: runner.os != 'Windows'
       run: |
