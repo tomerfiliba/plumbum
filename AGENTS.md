@@ -1,6 +1,6 @@
 # Plumbum Agent Notes
 
-Single-package library (`plumbum/`). Build: hatchling + hatch-vcs. Python 3.9+.
+Single-package library (`plumbum/`). Build: hatchling + hatch-vcs. Python 3.10+.
 Always run `prek -a --quiet` (prek is a pre-commit rewrite in Rust) to make
 sure linting/formatting/type check passes.
 
@@ -30,7 +30,7 @@ sure linting/formatting/type check passes.
 
 - Pre-commit runs: ruff (check + format), mypy, codespell, validate-pyproject, RST hooks.
 - pylint is run separately via nox, not in pre-commit.
-- mypy is strict and targets Python 3.9 syntax.
+- mypy is strict and targets Python 3.10 syntax.
 - Ruff uses `plumbum._compat.typing` as the typing module.
 
 ## Generated files

@@ -610,7 +610,11 @@ class Path(str, ABC):
         parts = self.split()
         baseparts = source.split()
         ancestors = len(
-            list(itertools.takewhile(lambda p: p[0] == p[1], zip(parts, baseparts)))
+            list(
+                itertools.takewhile(
+                    lambda p: p[0] == p[1], zip(parts, baseparts, strict=False)
+                )
+            )
         )
         return RelativePath([".."] * (len(baseparts) - ancestors) + parts[ancestors:])
 

@@ -61,7 +61,7 @@ class ConcurrentPopen:
             raise ValueError("Cannot pass input to ConcurrentPopen.communicate")
         out_err_tuples = [proc.communicate() for proc in self.procs]
         self.wait()
-        return tuple(zip(*out_err_tuples))
+        return tuple(zip(*out_err_tuples, strict=False))
 
 
 class ConcurrentCommand(BaseCommand):

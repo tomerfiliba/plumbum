@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 if typing.TYPE_CHECKING:
     from collections.abc import (
+        Callable,
         Generator,
         ItemsView,
         Iterable,
@@ -17,7 +18,7 @@ if typing.TYPE_CHECKING:
         MutableMapping,
         ValuesView,
     )
-    from typing import Any, Callable, SupportsIndex
+    from typing import Any, SupportsIndex
 
     from plumbum.path.base import Path
 
