@@ -216,7 +216,6 @@ class TestPager:
             if rows_type in (str, StringIO)
             else rows_type(["café", "second"])
         )
-        expected = "café\n\nsecond\n" if rows_type is StringIO else "café\nsecond\n"
 
         try:
             pager(rows, pagercmd=command)
@@ -228,7 +227,7 @@ class TestPager:
         popen.assert_called_once_with(stdout=None, stderr=None)
         reset.assert_not_called()
         assert process.returncode == 0
-        assert output.read_bytes() == expected.encode(encoding or "utf-8")
+        assert output.read_bytes() == "café\nsecond\n".encode(encoding or "utf-8")
         if rows_type is StringIO:
             assert rows.closed
 
@@ -267,3 +266,59 @@ class TestPager:
         stdin.close.assert_called_once_with()
         process.wait.assert_called_once_with()
         closed.assert_called_once_with()
+
+    @pytest.mark.parametrize(
+        ("rows", "encoding", "expected"),
+        [
+            pytest.param(["a\n", "b\n\n", "c"], "utf-8", b"a\nb\n\nc\n", id="newlines"),
+            pytest.param(["bad\udcff", "ok"], "utf-8", b"bad?\nok\n", id="surrogate"),
+            pytest.param(["\u2713", "ok"], "latin-1", b"?\nok\n", id="unencodable"),
+            pytest.param(["a", "b"], "utf-16", "a\nb\n".encode("utf-16"), id="bom"),
+        ],
+    )
+    def test_encoded_rows(self, mocker, rows, encoding, expected):
+        stdin = mocker.Mock(spec=BytesIO)
+        process = SimpleNamespace(stdin=stdin, wait=mocker.Mock(), poll=lambda: 0)
+        command = SimpleNamespace(
+            popen=lambda **_kwargs: process, _get_encoding=lambda: encoding
+        )
+
+        pager(rows, pagercmd=command)
+
+        written = b"".join(call.args[0] for call in stdin.write.call_args_list)
+        assert written == expected
+
+    def test_early_exit(self, mocker):
+        command = LocalCommand(sys.executable, encoding="utf-8")["-c", "input()"]
+        process = command.popen(stdout=None, stderr=None)
+        mocker.patch.object(type(command), "popen", return_value=process)
+        wait = mocker.spy(process, "wait")
+
+        def rows():
+            yield "first"
+            process.wait()
+            yield "second"
+            pytest.fail("Rows consumed after the pager closed")
+
+        pager(rows(), pagercmd=command)
+
+        assert process.stdin.closed
+        assert wait.call_count == 2
+
+    @pytest.mark.parametrize("operation", ["write", "flush", "close", "wait"])
+    def test_keyboard_interrupt(self, mocker, operation):
+        stdin = mocker.Mock(spec=BytesIO)
+        wait = mocker.Mock()
+        if operation == "wait":
+            wait.side_effect = [KeyboardInterrupt, 0]
+        else:
+            getattr(stdin, operation).side_effect = KeyboardInterrupt
+        process = SimpleNamespace(stdin=stdin, wait=wait, poll=lambda: 0)
+        command = SimpleNamespace(
+            popen=lambda **_kwargs: process, _get_encoding=lambda: "utf-8"
+        )
+
+        pager(["row"], pagercmd=command)
+
+        stdin.close.assert_called_once_with()
+        assert wait.call_count == (2 if operation == "wait" else 1)
