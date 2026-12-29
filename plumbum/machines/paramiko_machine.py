@@ -394,8 +394,7 @@ class ParamikoMachine(BaseRemoteMachine):
 
     def _download(self, src: RemotePath, dst: LocalPath) -> None:
         if src.is_dir():
-            if not dst.exists():
-                self.sftp.mkdir(str(dst))
+            dst.mkdir()
             for fn in src:
                 self._download(fn, dst / fn.name)
         elif dst.is_dir():
