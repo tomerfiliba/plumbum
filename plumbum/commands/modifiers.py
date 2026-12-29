@@ -16,7 +16,12 @@ from select import select
 from subprocess import PIPE
 
 import plumbum.commands.base
-from plumbum.commands.processes import BY_TYPE, ProcessExecutionError, run_proc
+from plumbum.commands.processes import (
+    BY_TYPE,
+    ProcessExecutionError,
+    _register_proc_timeout,
+    run_proc,
+)
 from plumbum.lib import read_fd_decode_safely
 
 if typing.TYPE_CHECKING:
@@ -227,6 +232,8 @@ class _TEE(ExecutionModifier):
         """`retcode` is the return code to expect to mean "success".  Set
         `buffered` to False to disable line-buffering the output, which may
         cause stdout and stderr to become more entangled than usual.
+        If the command runs for more than `timeout` seconds it is killed and
+        ``ProcessTimedOut`` is raised.
         """
         self.retcode = retcode
         self.buffered = buffered
@@ -238,8 +245,8 @@ class _TEE(ExecutionModifier):
             stdin=None,
             stdout=PIPE,
             stderr=PIPE,
-            timeout=self.timeout,
         ) as p:
+            _register_proc_timeout(p, self.timeout)
             outbuf: list[bytes] = []
             errbuf: list[bytes] = []
             out = p.stdout
@@ -286,6 +293,7 @@ class _TEE(ExecutionModifier):
                         buf.append(data)
 
             p.wait()  # To get return code in p
+            p.verify(None, self.timeout, "", "")
             encoding = cmd._get_encoding() or "utf-8"
             stdout = b"".join(outbuf).decode(encoding)
             stderr = b"".join(errbuf).decode(encoding)

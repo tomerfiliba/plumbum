@@ -798,6 +798,13 @@ class TestLocalMachine:
             assert capfd.readouterr()[0] == EXPECT
 
     @skip_on_windows
+    def test_tee_timeout(self):
+        from plumbum.cmd import sleep
+
+        with pytest.raises(ProcessTimedOut, match="within 1 seconds"):
+            sleep["3"] & TEE(timeout=1)
+
+    @skip_on_windows
     @pytest.mark.parametrize(
         ("modifier", "expected"),
         [
