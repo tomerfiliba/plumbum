@@ -278,19 +278,21 @@ def pager(
             def write(text: str) -> object:
                 return binary_stdin.write(encoder.encode(text))
 
-        for row in rows:
-            line = str(row).removesuffix("\n") + "\n"
-            # The pager handles Ctrl-C itself, so stop writing but keep it open
-            try:
-                write(line)
-                pg.stdin.flush()
-            except (OSError, KeyboardInterrupt):
-                break
-        # Closing flushes again, which fails if the pager has already exited
-        with contextlib.suppress(OSError, KeyboardInterrupt):
-            pg.stdin.close()
+        # The pager handles Ctrl-C itself, so stop writing but keep it open
+        with contextlib.suppress(KeyboardInterrupt):
+            for row in rows:
+                line = str(row).removesuffix("\n") + "\n"
+                try:
+                    write(line)
+                    pg.stdin.flush()
+                except OSError:
+                    break
         while True:
             try:
+                # The pager may need EOF to exit, so retry an interrupted close.
+                # Closing flushes again, which fails if the pager has already exited.
+                with contextlib.suppress(OSError):
+                    pg.stdin.close()
                 pg.wait()
                 break
             except KeyboardInterrupt:

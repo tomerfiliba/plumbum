@@ -307,18 +307,56 @@ class TestPager:
 
     @pytest.mark.parametrize("operation", ["write", "flush", "close", "wait"])
     def test_keyboard_interrupt(self, mocker, operation):
-        stdin = mocker.Mock(spec=BytesIO)
-        wait = mocker.Mock()
+        stdin = mocker.Mock(wraps=BytesIO())
+
+        def wait():
+            # A real pager could wait forever for EOF
+            assert stdin.close.call_count > (operation == "close")
+            return mocker.DEFAULT
+
+        process = SimpleNamespace(
+            stdin=stdin, wait=mocker.Mock(side_effect=wait), poll=lambda: 0
+        )
         if operation == "wait":
-            wait.side_effect = [KeyboardInterrupt, 0]
+            process.wait.side_effect = [KeyboardInterrupt, 0]
         else:
-            getattr(stdin, operation).side_effect = KeyboardInterrupt
-        process = SimpleNamespace(stdin=stdin, wait=wait, poll=lambda: 0)
+            getattr(stdin, operation).side_effect = [KeyboardInterrupt, mocker.DEFAULT]
         command = SimpleNamespace(
             popen=lambda **_kwargs: process, _get_encoding=lambda: "utf-8"
         )
 
         pager(["row"], pagercmd=command)
 
-        stdin.close.assert_called_once_with()
-        assert wait.call_count == (2 if operation == "wait" else 1)
+        assert process.wait.call_count == (2 if operation == "wait" else 1)
+
+    def test_keyboard_interrupt_in_rows(self, tmp_path, mocker):
+        output = tmp_path / "pager-output"
+        command = LocalCommand(sys.executable, encoding="utf-8")[
+            "-c",
+            "import pathlib, sys; "
+            "pathlib.Path(sys.argv[1]).write_bytes(sys.stdin.buffer.read())",
+            str(output),
+        ]
+        reset = mocker.patch("plumbum.cli.terminal.os.system")
+
+        def rows():
+            yield "first"
+            raise KeyboardInterrupt
+
+        pager(rows(), pagercmd=command)
+
+        reset.assert_not_called()
+        assert output.read_bytes() == b"first\n"
+
+    def test_rows_error(self, mocker):
+        process = SimpleNamespace(stdin=BytesIO(), wait=mocker.Mock(), poll=lambda: 0)
+        command = SimpleNamespace(
+            popen=lambda **_kwargs: process, _get_encoding=lambda: "utf-8"
+        )
+
+        def rows():
+            yield "first"
+            raise OSError("read failed")
+
+        with pytest.raises(OSError, match="read failed"):
+            pager(rows(), pagercmd=command)
