@@ -213,7 +213,7 @@ def switch(
 
     def deco(func: F) -> F:
         if argname is None:
-            argspec = inspect.getfullargspec(func).args
+            argspec = inspect.getfullargspec(inspect.unwrap(func)).args
             argname2 = argspec[1] if len(argspec) == 2 else _("VALUE")
         else:
             argname2 = argname
@@ -419,7 +419,7 @@ class positional:
         self.kargs = kargs
 
     def __call__(self, function: F) -> F:
-        m = inspect.getfullargspec(function)
+        m = inspect.getfullargspec(inspect.unwrap(function))
         args_names = list(m.args[1:])
 
         positional_list = [None] * len(args_names)
