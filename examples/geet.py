@@ -63,13 +63,18 @@ class Geet(cli.Application):
     _group_names = ["Meta-switches", "Switches", "Sub-commands"]
 
     COLOR_GROUPS = dict(
-        zip(_group_names, [colors.do_nothing, colors.skyblue1, colors.yellow])
+        zip(
+            _group_names,
+            [colors.do_nothing, colors.skyblue1, colors.yellow],
+            strict=True,
+        )
     )
 
     COLOR_GROUP_TITLES = dict(
         zip(
             _group_names,
             [colors.bold, colors.bold | colors.skyblue1, colors.bold | colors.yellow],
+            strict=True,
         )
     )
 

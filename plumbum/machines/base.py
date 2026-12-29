@@ -19,7 +19,7 @@ if typing.TYPE_CHECKING:
     from plumbum.commands.base import BaseCommand, ConcreteCommand
 
 
-StrOrBytesPath = typing.Union[str, bytes, os.PathLike[str], os.PathLike[bytes]]
+StrOrBytesPath: typing.TypeAlias = str | bytes | os.PathLike[str] | os.PathLike[bytes]
 
 
 class PopenAddons:

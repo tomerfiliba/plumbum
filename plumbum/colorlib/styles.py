@@ -956,7 +956,9 @@ class HTMLStyle(Style):
 
                 # Find common prefix between current and new tags
                 common_prefix_len = 0
-                for i, (old, new) in enumerate(zip(current_tags, new_tags)):
+                for i, (old, new) in enumerate(
+                    zip(current_tags, new_tags, strict=False)
+                ):
                     if old == new:
                         common_prefix_len = i + 1
                     else:
