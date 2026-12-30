@@ -11,11 +11,12 @@ __lazy_modules__ = {"typing"}
 import sys
 from typing import Any
 
-from .factories import StyleFactory
+from .factories import ANSIStyleFactory, StyleFactory
 from .styles import ANSIStyle, ColorNotFound, HTMLStyle, Style
 
 __all__ = (
     "ANSIStyle",
+    "ANSIStyleFactory",
     "ColorNotFound",
     "HTMLStyle",
     "Style",
@@ -26,7 +27,7 @@ __all__ = (
     "main",
 )
 
-ansicolors = StyleFactory(ANSIStyle)
+ansicolors = ANSIStyleFactory()
 htmlcolors = StyleFactory(HTMLStyle)
 
 

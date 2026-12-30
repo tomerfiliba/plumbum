@@ -1,11 +1,16 @@
 # Just check to see if this file is importable
 from __future__ import annotations
 
+import ast
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
+import plumbum
 from plumbum.cli.image import Image
+from plumbum.colorlib import htmlcolors
 from plumbum.colorlib.factories import ColorFactory
 from plumbum.colorlib.names import FindNearest, color_html
 from plumbum.colorlib.styles import (  # noqa: F401
@@ -14,6 +19,47 @@ from plumbum.colorlib.styles import (  # noqa: F401
     Color,
     ColorNotFound,
 )
+
+
+@pytest.mark.parametrize(
+    "import_statement",
+    ["from plumbum import colors", "import plumbum.colors as colors"],
+)
+@pytest.mark.parametrize("register_reset", [False, True])
+def test_colors_reset_at_exit(import_statement, register_reset):
+    code = f"{import_statement}\ncolors.use_color = 4\n"
+    if register_reset:
+        code += "colors.ensure_colors_reset()\n"
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, check=True
+    )
+    assert result.stdout == (b"\033[0m" if register_reset else b"")
+    assert result.stderr == b""
+
+
+def test_import_colors_reset(mocker):
+    from plumbum import colors
+    from plumbum.colors import ensure_colors_reset
+
+    register = mocker.patch("atexit.register")
+    ensure_colors_reset()
+    register.assert_called_once_with(colors.reset.now)
+
+
+def test_html_has_no_colors_reset():
+    assert not hasattr(htmlcolors, "ensure_colors_reset")
+
+
+def test_colors_reset_visible_to_type_checkers():
+    # Type checkers read the source, not the object placed in sys.modules.
+    source = Path(plumbum.__file__).with_name("colors.py").read_text(encoding="utf-8")
+    names = {
+        node.id
+        for stmt in ast.parse(source).body
+        for node in ast.walk(stmt)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+    }
+    assert "ensure_colors_reset" in names
 
 
 class TestNearestColor:

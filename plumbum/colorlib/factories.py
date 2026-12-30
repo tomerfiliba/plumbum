@@ -4,8 +4,9 @@ Color-related factories. They produce Styles.
 
 from __future__ import annotations
 
-__lazy_modules__ = {f"{__spec__.parent}.names", "functools", "operator"}
+__lazy_modules__ = {"atexit", f"{__spec__.parent}.names", "functools", "operator"}
 
+import atexit
 import functools
 import operator
 import sys
@@ -13,14 +14,14 @@ import typing
 from typing import Any, Generic, TextIO, TypeVar
 
 from .names import color_names, default_styles
-from .styles import ColorNotFound, Style
+from .styles import ANSIStyle, ColorNotFound, Style
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
     from plumbum._compat.typing import Self
 
-__all__ = ["ColorFactory", "StyleFactory"]
+__all__ = ["ANSIStyleFactory", "ColorFactory", "StyleFactory"]
 
 
 def __dir__() -> list[str]:
@@ -250,3 +251,17 @@ class StyleFactory(ColorFactory[S]):
             stylesheet = default_styles
         for item in stylesheet:
             setattr(self, item, self.get_colors_from_string(stylesheet[item]))
+
+
+class ANSIStyleFactory(StyleFactory[ANSIStyle]):
+    """Factory for ANSI styles, which support a global reset."""
+
+    def __init__(self) -> None:
+        super().__init__(ANSIStyle)
+
+    def ensure_colors_reset(self) -> None:
+        """
+        Call this to ensure colors are reset when the program exits. Might add an
+        extra blank line.
+        """
+        atexit.register(self.reset.now)
