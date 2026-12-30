@@ -4,6 +4,7 @@ Unreleased
 Fixes:
 
 * Retry partial writes in ``AtomicFile.write_atomic`` and raise an error if a write makes no progress.
+* ``cli.Config`` stores and returns values that contain ``%`` as they are, instead of raising an interpolation error. ``%(name)s`` references are no longer expanded, and ``%%`` is no longer turned into ``%``.
 
 
 2.0.2
