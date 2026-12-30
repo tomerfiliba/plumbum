@@ -9,12 +9,15 @@ __lazy_modules__ = {
     "contextlib",
     f"{__spec__.parent}.progress",
     f"{__spec__.parent}.termsize",
+    "io",
 }
 
+import codecs
 import contextlib
 import os
 import sys
-from typing import IO, TYPE_CHECKING, TypeVar
+from io import TextIOBase
+from typing import IO, TYPE_CHECKING, TypeVar, cast
 
 from plumbum import local
 
@@ -247,10 +250,12 @@ def hexdump(
 
 def pager(
     rows: str | Iterable[str] | IO[str], pagercmd: BaseCommand | None = None
-) -> None:  # pragma: no cover
+) -> None:
     """Opens a pager (e.g., ``less``) to display the given text. Requires a terminal.
 
-    :param rows: a ``bytes`` or a list/iterator of "rows" (``bytes``)
+    :param rows: a string, a text stream, or a list/iterator of string rows.
+                 Binary pager input uses the command's encoding, or UTF-8 if unset.
+                 Characters that cannot be encoded are replaced.
     :param pagercmd: the pager program to run. Defaults to ``less -RSin``
     """
     if not pagercmd:
@@ -261,15 +266,37 @@ def pager(
     pg = pagercmd.popen(stdout=None, stderr=None)
     try:
         assert pg.stdin is not None
-        for row in rows:
-            line = f"{row}\n"
+        write: Callable[[str], object]
+        if isinstance(pg.stdin, TextIOBase):
+            write = pg.stdin.write
+        else:
+            # A single encoder writes any BOM only once
+            encoding = pagercmd._get_encoding() or "utf-8"
+            encoder = codecs.getincrementalencoder(encoding)(errors="replace")
+            binary_stdin = cast("IO[bytes]", pg.stdin)
+
+            def write(text: str) -> object:
+                return binary_stdin.write(encoder.encode(text))
+
+        # The pager handles Ctrl-C itself, so stop writing but keep it open
+        with contextlib.suppress(KeyboardInterrupt):
+            for row in rows:
+                line = str(row).removesuffix("\n") + "\n"
+                try:
+                    write(line)
+                    pg.stdin.flush()
+                except OSError:
+                    break
+        while True:
             try:
-                pg.stdin.write(line)
-                pg.stdin.flush()
-            except OSError:
+                # The pager may need EOF to exit, so retry an interrupted close.
+                # Closing flushes again, which fails if the pager has already exited.
+                with contextlib.suppress(OSError):
+                    pg.stdin.close()
+                pg.wait()
                 break
-        pg.stdin.close()
-        pg.wait()
+            except KeyboardInterrupt:
+                pass
     finally:
         with contextlib.suppress(Exception):
             rows.close()  # type: ignore[attr-defined]
