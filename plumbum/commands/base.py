@@ -565,10 +565,15 @@ class BaseRedirection(BaseCommand):
         return f"{self.__class__.__name__}({self.cmd!r}, {self.file!r})"
 
     def formulate(self, level: int = 0, args: Sequence[Any] = ()) -> list[str]:
+        target = (
+            os.fspath(self.file)
+            if isinstance(self.file, (str, bytes, os.PathLike))
+            else getattr(self.file, "name", self.file)
+        )
         return [
             *self.cmd.formulate(level + 1, args),
             self.SYM,
-            shquote(getattr(self.file, "name", self.file)),
+            shquote(target),
         ]
 
     @property

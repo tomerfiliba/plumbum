@@ -1403,3 +1403,24 @@ class TestBytesArguments:
         assert local["echo"].run(b"ab")[1].strip() == "ab"
         assert local["echo"].run(bytearray(b"ab"))[1].strip() == "ab"
         assert local["echo"]["x"].run(b"ab")[1].split() == ["x", "ab"]
+
+
+class TestRedirectionFormulate:
+    def test_formulate_preserves_path_directory(self):
+        p = local.path("/tmp/some/subdir/output.txt")
+        assert (local["echo"]["hello"] > p).formulate()[-2:] == [">", str(p)]
+        pl = Path("/tmp/some/subdir/output.txt")
+        assert (local["echo"]["hello"] > pl).formulate()[-2:] == [">", str(pl)]
+
+    @skip_on_windows
+    def test_session_redirection_uses_full_localpath(self):
+        with local.tempdir() as td:
+            sub = td / "subdir"
+            sub.mkdir()
+            target = sub / "out.txt"
+            with local.cwd(td):
+                with local.session() as sh:
+                    sh.run(local["echo"]["hello"] > target)
+                assert target.exists()
+                assert target.read().strip() == "hello"
+                assert not (td / "out.txt").exists()
