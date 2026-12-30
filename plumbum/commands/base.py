@@ -232,20 +232,28 @@ class BaseCommand:
     def bgrun(
         self, args: Sequence[Any] = (), **kwargs: Any
     ) -> Generator[PopenWithAddons[str], None, None]:
-        """Runs the given command as a context manager, allowing you to create a
-        `pipeline <https://en.wikipedia.org/wiki/Pipeline_(computing)>`_ (not in the UNIX sense)
-        of programs, parallelizing their work. In other words, instead of running programs
-        one after the other, you can start all of them at the same time and wait for them to
-        finish. For a more thorough review, see
-        `Lightweight Asynchronism <https://tomerfiliba.com/blog/Toying-with-Context-Managers/>`_.
+        """Starts the command on entering the context and waits for it on normal
+        exit. Enter multiple contexts to start several commands before waiting
+        for any of them to finish. See
+        `Lightweight Asynchronism <https://tomerfiliba.com/blog/Toying-with-Context-Managers/>`_
+        for more background.
+
+        To collect the output, call the process's temporary ``run()`` method
+        inside the ``with`` block. It waits for the process and returns
+        ``(returncode, stdout, stderr)``. The method is removed after the call
+        or when the context exits, so save the result if you need it later.
 
         Example::
 
-            from plumbum.cmd import mkfs
+            from plumbum import local
 
-            with mkfs["-t", "ext3", "/dev/sda1"] as p1:
-                with mkfs["-t", "ext3", "/dev/sdb1"] as p2:
-                    pass
+            first = local.python["-c", "print('first')"]
+            second = local.python["-c", "print('second')"]
+            with first.bgrun() as p1, second.bgrun() as p2:
+                code1, out1, err1 = p1.run()
+                code2, out2, err2 = p2.run()
+
+            print(out1.strip(), out2.strip())
 
         .. note::
 
@@ -257,8 +265,7 @@ class BaseCommand:
 
         For the arguments, see :func:`run <BaseCommand.run>`.
 
-        :returns: A Popen object, augmented with a ``.run()`` method, which returns a tuple of
-                  (return code, stdout, stderr)
+        :returns: A context manager that yields the running ``Popen`` object.
         """
         retcode = kwargs.pop("retcode", 0)
         timeout = kwargs.pop("timeout", None)
