@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 
 
@@ -37,11 +38,20 @@ def mount_table() -> list[MountEntry]:
     return table
 
 
-def mounted(fs: str) -> bool:
+def mounted(fs: str | os.PathLike[str]) -> bool:
     """
     Indicates if the given filesystem (device file or mount point) is currently mounted
     """
-    return any(fs in {entry.dev, entry.point} for entry in mount_table())
+    path = os.fspath(fs)
+    table = mount_table()
+    if any(path in {entry.dev, entry.point} for entry in table):
+        return True
+
+    try:
+        resolved = os.path.realpath(path, strict=True)
+    except (OSError, ValueError):
+        return False
+    return any(resolved in {entry.dev, entry.point} for entry in table)
 
 
 __all__ = [
