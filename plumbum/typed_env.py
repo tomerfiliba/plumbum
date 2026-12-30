@@ -65,7 +65,7 @@ class _BaseVar(Generic[V], metaclass=abc.ABCMeta):
             return self.default
 
     def __set__(self, instance: TypedEnv, value: V) -> None:
-        instance[self.name] = value
+        instance._raw_set(self.name, value)
 
 
 class Str(_BaseVar[str]):
@@ -90,7 +90,7 @@ class Bool(_BaseVar[bool]):
         return value in {"yes", "true", "1"}
 
     def __set__(self, instance: TypedEnv, value: bool) -> None:
-        instance[self.name] = "yes" if value else "no"
+        instance._raw_set(self.name, "yes" if value else "no")
 
 
 class Int(_BaseVar[int]):
@@ -126,7 +126,7 @@ class CSV(_BaseVar[list[str]]):
         self.separator = separator
 
     def __set__(self, instance: TypedEnv, value: list[str]) -> None:
-        instance[self.name] = self.separator.join(map(str, value))
+        instance._raw_set(self.name, self.separator.join(map(str, value)))
 
     def convert(self, value: str) -> list[str]:
         return [self.type(v.strip()) for v in value.split(self.separator)]
@@ -192,9 +192,24 @@ class TypedEnv(MutableMapping[str, str]):
         return len(self._defined_keys) if self._defined_keys else len(self._env)
 
     def __delitem__(self, name: str) -> None:
-        del self._env[name]
+        if name not in self._defined_keys:
+            del self._env[name]
+            return
+        # Remove every variable the descriptor reads, so the value is really gone
+        names = getattr(self.__class__, name).names
+        present = [n for n in names if n in self._env]
+        if not present:
+            raise EnvironmentVariableError(names[0])
+        for n in present:
+            del self._env[n]
 
     def __setitem__(self, name: str, value: Any) -> None:
+        if name in self._defined_keys:
+            setattr(self, name, value)  # delegate through the descriptors
+        else:
+            self._raw_set(name, value)
+
+    def _raw_set(self, name: str, value: Any) -> None:
         self._env[name] = str(value)
 
     def _raw_get(self, *key_names: str) -> str:
