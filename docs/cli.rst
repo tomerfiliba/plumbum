@@ -649,7 +649,7 @@ If the file is present, it is read and the values from the file are selected, an
 You can also use ``[]`` syntax to forcibly set a value, or to get a value with a standard ``ValueError`` if not present.
 If you want to avoid the context manager, you can use ``.read`` and ``.write`` as well.
 
-The ini parser will default to using the ``[DEFAULT]`` section for values, just like Python's ConfigParser on which it is based. If you want to use a different section, simply separate section and heading with a ``.`` in the key. ``conf['section.item']`` would place ``item`` under ``[section]``. All items stored in an ``ConfigINI`` are converted to ``str``, and ``str`` is always returned.
+The ini parser will default to using the ``[DEFAULT]`` section for values, just like Python's ConfigParser on which it is based. If you want to use a different section, simply separate section and heading with a ``.`` in the key. ``conf['section.item']`` would place ``item`` under ``[section]``. All items stored in an ``ConfigINI`` are converted to ``str``, and ``str`` is always returned. Values are used as they are written: unlike in ConfigParser, ``%`` has no special meaning.
 
 Terminal Utilities
 ------------------

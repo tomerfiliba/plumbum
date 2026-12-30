@@ -80,3 +80,22 @@ two = hello""",
         conf = ConfigINI(fname)
         value = conf.get("value", 2)
         assert value == "2"
+
+    @pytest.mark.parametrize(
+        "value", ["100%sure", "%Y-%m-%d", "%(asctime)s %(message)s", "50%%"]
+    )
+    def test_percent_roundtrip(self, value):
+        with Config(fname) as conf:
+            assert conf.get("default", value) == value
+            conf["sec.option"] = value
+
+        with Config(fname) as conf:
+            assert conf.get("default") == value
+            assert conf["sec.option"] == value
+
+    def test_percent_in_file(self):
+        with open(fname, "w") as f:
+            print("[DEFAULT]\nurl = http://example.com/a%20b", file=f)
+
+        with Config(fname) as conf:
+            assert conf["url"] == "http://example.com/a%20b"

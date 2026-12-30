@@ -87,7 +87,7 @@ class ConfigINI(ConfigBase):
 
     def __init__(self, filename: str):
         super().__init__(filename)
-        self.parser = ConfigParser()
+        self.parser = ConfigParser(interpolation=None)
 
     def read(self) -> None:
         self.parser.read(self.filename)
