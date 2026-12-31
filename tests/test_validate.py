@@ -19,6 +19,25 @@ class TestSet:
         with pytest.raises(ValueError):
             s("tcp")
 
+    def test_csv_preserves_case(self):
+        # Case-insensitive matching must not lower-case values handed to
+        # callable validators; CSV is Set(str, csv=True).
+        assert CSV("AbC,DeF") == ["AbC", "DeF"]
+        assert Set(str, csv=True)("AbC") == ["AbC"]
+
+    def test_all_markers_case_insensitive(self):
+        s = Set("MIN", "MAX", int, csv=True, all_markers={"ALL"})
+        assert s("all") == ["min", "max"]
+        assert s("ALL") == ["min", "max"]
+
+    def test_all_markers_case_sensitive(self):
+        s = Set(
+            "MIN", "MAX", int, csv=True, case_sensitive=True, all_markers={"ALL"}
+        )
+        assert s("ALL") == ["MIN", "MAX"]
+        with pytest.raises(ValueError):
+            s("all")
+
 
 class TestValidator:
     def test_named(self):
