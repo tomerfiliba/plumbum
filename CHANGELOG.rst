@@ -4,6 +4,7 @@ Unreleased
 Fixes:
 
 * Retry partial writes in ``AtomicFile.write_atomic`` and raise an error if a write makes no progress.
+* ``cli.Set`` case-insensitive matching no longer lower-cases values passed to callable validators, so ``cli.CSV`` preserves case; ``all_markers`` are matched case-insensitively too.
 
 
 2.0.2
