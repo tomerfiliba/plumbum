@@ -398,6 +398,24 @@ class TestCLI:
         assert rc == 0
         assert inst.eggs is None
 
+    @pytest.mark.parametrize(
+        ("default", "expected"), [(None, []), (["base"], ["base"])]
+    )
+    def test_switchattr_list_default_is_per_instance(self, default, expected):
+        class IncludeApp(cli.Application):
+            paths = cli.SwitchAttr("-I", list=True, default=default)
+
+            def main(self, directory):
+                self.paths.append(directory)
+
+        first, _ = IncludeApp.invoke("first")
+        second, _ = IncludeApp.invoke("second")
+        assert first.paths == [*expected, "first"]
+        assert second.paths == [*expected, "second"]
+
+        explicit, _ = IncludeApp.run(["app", "-Ione", "-Itwo", "third"], exit=False)
+        assert explicit.paths == ["one", "two", "third"]
+
     def test_invoke(self):
         inst, _ = SimpleApp.invoke("arg1", "arg2", eggs="sunny", bacon=10, verbose=2)
         assert (inst.eggs, inst.verbose, inst.tailargs) == (
