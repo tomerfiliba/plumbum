@@ -277,6 +277,7 @@ class SwitchAttr(Generic[T]):
     __slots__ = ("_default_value", "_switch_info")
 
     _default_value: Any
+    _switch_info: SwitchInfo
 
     def __init__(
         self,
@@ -320,7 +321,17 @@ class SwitchAttr(Generic[T]):
     def __get__(self, inst: Application | None, cls: object) -> T | Self:
         if inst is None:
             return self
-        return getattr(inst, self.ATTR_NAME, {}).get(self, self._default_value)  # type: ignore[no-any-return]
+        values = getattr(inst, self.ATTR_NAME, {})
+        if (
+            self not in values
+            and self._switch_info.list
+            and isinstance(self._default_value, list)
+        ):
+            # In-place edits must persist on this instance without changing the shared default.
+            value = typing.cast("T", self._default_value.copy())
+            self.__set__(inst, value)
+            return value
+        return values.get(self, self._default_value)  # type: ignore[no-any-return]
 
     def __set__(self, inst: Application | None, val: T) -> None:
         if inst is None:
