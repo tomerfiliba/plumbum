@@ -556,15 +556,21 @@ class Set(Validator[str]):
                 yield from self._call_iter(v.strip(), check_csv=False)
             return
 
-        if not self.case_sensitive:
-            value = value.lower()
+        # Case-insensitive matching applies to the string options and
+        # all_markers only; callable validators (e.g. the ``str`` in
+        # ``CSV``) must receive the value as given, not lower-cased.
+        folded = value if self.case_sensitive else value.lower()
+        is_all_marker = folded in {
+            marker if self.case_sensitive else marker.lower()
+            for marker in self.all_markers
+        }
 
         for opt in self.values:
             if isinstance(opt, str):
                 if not self.case_sensitive:
                     opt = opt.lower()  # noqa: PLW2901
-                if opt == value or value in self.all_markers:
-                    yield opt  # always return original value
+                if opt == folded or is_all_marker:
+                    yield opt
                 continue
             with contextlib.suppress(ValueError):
                 yield opt(value)
