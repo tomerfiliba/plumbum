@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 import plumbum.cmd
 from plumbum.fs import mounts
 
@@ -54,3 +56,22 @@ def test_mounted_checks_device_and_mount_point(monkeypatch) -> None:
     assert mounts.mounted("/dev/disk1s1")
     assert mounts.mounted("/home")
     assert not mounts.mounted("/not-mounted")
+
+
+def test_mounted_through_symlinked_parent(tmp_path, monkeypatch) -> None:
+    point = tmp_path / "real" / "output"
+    point.mkdir(parents=True)
+    link = tmp_path / "alias"
+    try:
+        link.symlink_to(point.parent, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Cannot create directory symlink: {exc}")
+
+    entry = mounts.MountEntry("tmpfs", str(point.resolve()), "tmpfs", None)
+    monkeypatch.setattr(mounts, "mount_table", lambda: [entry])
+
+    assert mounts.mounted(str(link / "output"))
+    assert mounts.mounted(link / "output")
+    assert mounts.mounted("tmpfs")
+    assert not mounts.mounted(link / "missing")
+    assert not mounts.mounted(link / "missing" / ".." / "output")
