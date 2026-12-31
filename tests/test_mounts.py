@@ -74,3 +74,4 @@ def test_mounted_through_symlinked_parent(tmp_path, monkeypatch) -> None:
     assert mounts.mounted(link / "output")
     assert mounts.mounted("tmpfs")
     assert not mounts.mounted(link / "missing")
+    assert not mounts.mounted(link / "missing" / ".." / "output")
