@@ -42,7 +42,7 @@ def get_terminal_size(default: tuple[int, int] = (80, 25)) -> tuple[int, int]:
         size = _get_terminal_size_linux()
 
     # we'll assume the standard 80x25 if for any reason we don't know the terminal size
-    if size is None:
+    if size is None or size[0] <= 0 or size[1] <= 0:
         return default
     return size
 
@@ -87,6 +87,9 @@ def _ioctl_GWINSZ(fd: int) -> tuple[int, int] | None:
         rows, cols, _, _ = winsize.unpack(result)
     except Exception:
         return None
+    # A pty that was never sized reports 0x0; that is "unknown", not a size.
+    if rows <= 0 or cols <= 0:
+        return None
     return rows, cols
 
 
@@ -101,6 +104,8 @@ def _get_terminal_size_linux() -> tuple[int, int] | None:
         try:
             cr = (int(os.environ["LINES"]), int(os.environ["COLUMNS"]))
         except Exception:
+            return None
+        if cr[0] <= 0 or cr[1] <= 0:
             return None
     return cr[1], cr[0]
 
