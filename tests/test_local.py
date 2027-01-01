@@ -605,6 +605,35 @@ class TestLocalMachine:
             p = local.which("dummy-executable")
             assert p == local.cwd / "not-in-path" / "dummy-executable"
 
+    @pytest.mark.skipif(not IS_WIN32, reason="PATHEXT is Windows only")
+    def test_which_prefers_pathext(self, tmp_path):
+        """A Unix script next to (or before) a runnable file must not win."""
+        scripts = local.path(tmp_path, "scripts")
+        tools = local.path(tmp_path, "tools")
+        for folder in (scripts, tools):
+            folder.mkdir()
+            (folder / "tool").write("#!/bin/sh\necho script\n")
+        (tools / "tool.cmd").write("@echo cmd\n")
+
+        with local.env():
+            local.env.path.insert(0, tools)
+            assert local.which("tool") == tools / "tool.cmd"
+            assert local.which("tool.cmd") == tools / "tool.cmd"
+            assert local["tool"]().strip() == "cmd"
+
+            local.env.path.insert(0, scripts)
+            assert local.which("tool") == tools / "tool.cmd"
+
+    @pytest.mark.skipif(not IS_WIN32, reason="PATHEXT is Windows only")
+    def test_which_without_pathext(self, tmp_path):
+        (tmp_path / "tool.cmd").write_text("@echo cmd\n")
+        code = (
+            "import os, sys; os.environ.pop('PATHEXT', None); "
+            "from plumbum import local; local.env.path.insert(0, sys.argv[1]); "
+            "print(local['tool']())"
+        )
+        assert local.python("-c", code, tmp_path).strip() == "cmd"
+
     def test_local(self):
         assert "plumbum" in str(local.cwd)
         assert "PATH" in local.env.getdict()

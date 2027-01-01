@@ -217,19 +217,28 @@ class LocalMachine(BaseMachine):
         cls._program_cache.clear()
 
     if IS_WIN32:
-        _EXTENSIONS: list[str] = [
-            "",
-            *env.get("PATHEXT", ":.exe:.bat").lower().split(os.path.pathsep),
-        ]
+        _EXTENSIONS: tuple[str, ...] = tuple(
+            ext
+            for ext in env.get("PATHEXT", ".com;.exe;.bat;.cmd")
+            .lower()
+            .split(os.path.pathsep)
+            if ext
+        )
 
         @classmethod
         def _which(cls, progname: str) -> LocalPath | None:
             progname = progname.lower()
-            for p in cls.env.path:
-                for ext in cls._EXTENSIONS:
-                    fn = p / (progname + ext)
-                    if fn.access("x") and not fn.is_dir():
-                        return fn
+            names = [progname + ext for ext in cls._EXTENSIONS]
+            if progname.endswith(cls._EXTENSIONS):
+                names.insert(0, progname)
+            # Windows can't run most files without a PATHEXT extension (e.g. the shell
+            # script ``npm`` next to ``npm.cmd``), so use the bare name as a last resort
+            for candidates in (names, [progname]):
+                for p in cls.env.path:
+                    for name in candidates:
+                        fn = p / name
+                        if fn.access("x") and not fn.is_dir():
+                            return fn
             return None
 
     else:
